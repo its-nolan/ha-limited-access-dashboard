@@ -171,7 +171,23 @@ async function start(){
   const base=grid.dataset.basePath;
   const sources = new Map([...grid.querySelectorAll('[data-entity-id]')].map(node=>[node.dataset.entityId,node.cloneNode(true)]));
   const get=async suffix=>{const response=await fetch(`${base}${suffix}`,{credentials:'same-origin'});if(!response.ok)throw Error(`Request failed (${response.status})`);return response.json();};
-  const doc=await get('/api/design');let payload=await get('/api/state');let selected=0;let custom=[];
+  const doc=await get('/api/design');let payload=await get('/api/state');let custom=[];
+  // Form actions redirect to the dashboard. Restore the active view for this
+  // dashboard in this browser tab, without affecting other dashboards.
+  const tabStorageKey=`lad:selected-view:${base}`;
+  const restoreSelected=()=>{
+    try {
+      const saved=sessionStorage.getItem(tabStorageKey);
+      if(saved===null || !/^\d+$/.test(saved))return 0;
+      const index=Number(saved);
+      return Number.isSafeInteger(index)&&index<doc.design.views.length?index:0;
+    } catch(_error){return 0;}
+  };
+  let selected=restoreSelected();
+  const selectView=index=>{
+    selected=index;
+    try{sessionStorage.setItem(tabStorageKey,String(index));}catch(_error){/* Storage may be disabled. */}
+  };
   const diagnostics=el('div');diagnostics.setAttribute('role','status');document.querySelector('#design-tools').append(diagnostics);
   const messages=[];
   const report=message=>{
@@ -243,7 +259,7 @@ async function start(){
     for(const [key,value] of Object.entries({'--ha-blue':d.accent,'--primary-color':d.accent,'--page-background':d.background,'--ha-card':d.card_background,'--ha-card-background':d.card_background,'--ha-card-active':d.card_background,'--dashboard-columns':String(d.columns)}))document.documentElement.style.setProperty(key,value);
     document.body.classList.toggle('density-compact',d.density==='compact');
     const tabs=document.querySelector('#dashboard-tabs');tabs.replaceChildren();tabs.setAttribute('role','tablist');
-    d.views.forEach((view,i)=>{const button=el('button',view.title,'lad-tab');button.type='button';button.setAttribute('role','tab');button.setAttribute('aria-selected',String(i===selected));button.onclick=()=>{selected=i;render();};tabs.append(button);});
+    d.views.forEach((view,i)=>{const button=el('button',view.title,'lad-tab');button.type='button';button.setAttribute('role','tab');button.setAttribute('aria-selected',String(i===selected));button.onclick=()=>{selectView(i);render();};tabs.append(button);});
     grid.replaceChildren();grid.classList.add('section-layout');
     const view=d.views[selected] || d.views[0];
     if (!view.sections.some(section => section.cards.length)) {
@@ -331,7 +347,7 @@ async function start(){
       if(document.querySelector('#guest-editor'))return;
       const editor=createEditor({document:doc,entities:doc.entities,onClose:()=>editor.remove(),onSave:async document=>{
         const response=await fetch(`${base}/api/design`,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':doc.csrf_token},body:JSON.stringify(document.design)});
-        if(!response.ok)throw Error(await response.text());doc.design=document.design;selected=0;render();
+        if(!response.ok)throw Error(await response.text());doc.design=document.design;selectView(0);render();
       }});editor.id='guest-editor';grid.before(editor);
     };
   }
