@@ -1,6 +1,21 @@
 import { createEditor, el } from './designer.js';
 
+function updateSensorIcon(node, card) {
+  node.classList.toggle('sensor-alert', Boolean(card.sensor_alert));
+  const icon = node.querySelector('.state-icon');
+  if (!icon || !('icon_path' in card)) return;
+  if (!card.icon_path) { if (icon.textContent !== card.icon || icon.firstElementChild) icon.textContent = card.icon; return; }
+  if (icon.querySelector('path')?.getAttribute('d') === card.icon_path) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [key, value] of Object.entries({viewBox:'0 0 24 24',width:'24',height:'24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round'})) svg.setAttribute(key,value);
+  const path = document.createElementNS(ns, 'path'); path.setAttribute('d', card.icon_path);
+  svg.append(path); icon.replaceChildren(svg);
+}
+
+
 export function restrictedHass(payload, sendService, report) {
+  const displayStates = new Map((payload.cards || []).map(card => [card.entity_id, card.state]));
   const blocked = async message => { report(message); throw Error(message); };
   return {
     states: payload.states || {}, entities: {}, devices: {}, areas: {}, floors: {},
@@ -9,11 +24,16 @@ export function restrictedHass(payload, sendService, report) {
     config: {unit_system:{temperature:payload.temperature_unit || '°C',length:'km',mass:'kg',volume:'L'},time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone},
     user: {name:'Guest',is_admin:false,is_owner:false}, panels:{}, services:{},
     localize: key => key.split('.').pop().replaceAll('_',' '),
-    formatEntityState: state => `${state.state}${state.attributes.unit_of_measurement ? ` ${state.attributes.unit_of_measurement}` : ''}`,
+    formatEntityState: state => `${state.entity_id?.startsWith('binary_sensor.') ? (displayStates.get(state.entity_id) ?? state.state) : state.state}${state.attributes.unit_of_measurement ? ` ${state.attributes.unit_of_measurement}` : ''}`,
     formatEntityName: state => state.attributes.friendly_name || state.entity_id,
     formatEntityAttributeValue: (state,key) => String(state.attributes[key] ?? ''),
     hassUrl: path => new URL(path,location.origin).href,
-    callService: (domain, service, data={}, target={}) => sendService(domain,service,{...data,entity_id:target.entity_id ?? data.entity_id}),
+    callService: (domain, service, data={}, target={}) => {
+      const entity=target.entity_id ?? data.entity_id;
+      const id=Array.isArray(entity)&&entity.length===1?entity[0]:entity;
+      if(domain==='climate' && !(payload.cards || []).some(card=>card.entity_id===id && card.action==='climate')) return blocked('Thermostat is read only or not approved for control.');
+      return sendService(domain,service,{...data,entity_id:entity});
+    },
     callWS: message => blocked(`Card API not supported yet: ${message.type}`),
     callApi: (_method,path) => blocked(`Card API not supported yet: ${path}`),
     fetchWithAuth: path => blocked(`Authenticated fetch is not available: ${path}`),
@@ -42,7 +62,8 @@ function dialArc(start,end) {const a=dialPoint(start),b=dialPoint(end);return `M
 const finiteTemp = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
 function mountThermostat(node,sendService,fetchState,applyState) {
   const title=node.querySelector('h2').textContent;
-  const readOnly=node.dataset.climateReadOnly==='true';
+  const displayOnly=node.dataset.climateReadOnly==='true';
+  let readOnly=true;
   node.classList.add('thermostat-card');
   node.dataset.thermostatEnhanced='true';
   const heading=el('h2',title,'thermostat-title');
@@ -51,7 +72,7 @@ function mountThermostat(node,sendService,fetchState,applyState) {
   const track=thermostatSvg('path',{d:dialArc(0,1),class:'thermostat-track'});
   const fill=thermostatSvg('path',{class:'thermostat-fill'});
   const handle=thermostatSvg('circle',{r:8,class:'thermostat-handle'});
-  const second=thermostatSvg('circle',{r:8,class:'thermostat-handle thermostat-second'});
+  const second=thermostatSvg('circle',{r:8,class:'thermostat-handle thermostat-second',hidden:''});
   const hit=thermostatSvg('path',{d:dialArc(0,1),class:'thermostat-hit'});
   svg.append(track,fill,handle,second,hit);
   const center=el('div',undefined,'thermostat-center');
@@ -67,8 +88,9 @@ function mountThermostat(node,sendService,fetchState,applyState) {
   const modeBar=el('div',undefined,'thermostat-modes');modeBar.setAttribute('role','group');modeBar.setAttribute('aria-label','HVAC mode');
   const fanRow=el('label',undefined,'thermostat-fan');fanRow.append(thermostatIcon('fan_only'));
   const fan=el('select');fan.setAttribute('aria-label','Fan mode');fanRow.append(fan);
+  const permission=el('p','Read only','thermostat-feedback');permission.hidden=true;
   const feedback=el('p',undefined,'thermostat-feedback');feedback.setAttribute('role','status');
-  dial.append(svg,center,adjust);node.replaceChildren(heading,dial,range,modeBar,fanRow,feedback);
+  dial.append(svg,center,adjust);node.replaceChildren(heading,dial,range,modeBar,fanRow,permission,feedback);
   let card,attrs={},allowed=false,field='temperature',draft=null,busy=false,timer=null,drag=false,cooldown=0,modeKey='',fanKey='',rangeKey='';
   const values=()=>draft || card?.climate_controls?.values || {};
   const bounds=()=>card?.climate_controls;
@@ -77,7 +99,8 @@ function mountThermostat(node,sendService,fetchState,applyState) {
   const canAdjust=()=>!readOnly&&allowed&&!busy&&fields().includes(field)&&finiteTemp(values()[field])&&Number(bounds().max)>Number(bounds().min)&&fields().every(key=>finiteTemp(values()[key]));
   const format=v=>finiteTemp(v)?Number(Number(v).toFixed(3)).toString():'—';
   const fraction=v=>Math.max(0,Math.min(1,(Number(v)-Number(bounds().min))/(Number(bounds().max)-Number(bounds().min))));
-  const show=(element,visible)=>{element.hidden=!visible;};
+  // SVG elements do not implement HTMLElement.hidden. Use the actual attribute.
+  const show=(element,visible)=>{element.toggleAttribute('hidden',!visible);};
   const labelMode=()=>card?.climate_operations?.hvac_mode;
   function draw(){
     if(!card)return;
@@ -92,6 +115,8 @@ function mountThermostat(node,sendService,fetchState,applyState) {
     const pos=valid?fraction(values()[field]):0;
     show(fill,valid && (dual || pos>0));show(handle,valid);show(second,valid&&dual);
     if(valid){const p=dialPoint(pos);handle.setAttribute('cx',p[0]);handle.setAttribute('cy',p[1]);fill.setAttribute('d',dual?dialArc(fraction(values().target_temp_low),fraction(values().target_temp_high)):dialArc(0,pos));if(dual){const other=dialPoint(fraction(values()[fields().find(key=>key!==field)]));second.setAttribute('cx',other[0]);second.setAttribute('cy',other[1]);}}
+    show(permission,readOnly);
+    permission.textContent=readOnly?`Read only${ops.fan_mode ? ` · Fan: ${climateLabel(ops.fan_mode)}` : ''}`:'';
     show(adjust,!readOnly&&fields().length>0);minus.disabled=!canAdjust()||Number(values()[field])<=Number(bounds()?.min);plus.disabled=!canAdjust()||Number(values()[field])>=Number(bounds()?.max);
     hit.classList.toggle('enabled',canAdjust());
     const rk=fields().join(',');if(rk!==rangeKey){rangeKey=rk;range.replaceChildren();if(fields().length===2)for(const key of fields()){const b=el('button');b.type='button';b.dataset.field=key;b.onclick=()=>{field=key;draw();};range.append(b);}}
@@ -129,7 +154,8 @@ function mountThermostat(node,sendService,fetchState,applyState) {
   hit.addEventListener('pointerup',()=>{if(drag){drag=false;commitDraft();}});
   hit.addEventListener('pointercancel',()=>{drag=false;clearTimeout(timer);draft=null;draw();});
   return (next,attributes,enabled)=>{
-    const oldFields=fields().join(',');card=next;attrs=attributes || {};allowed=enabled&&card.available;
+    const oldFields=fields().join(',');card=next;attrs=attributes || {};
+    readOnly=displayOnly||card.action!=='climate';allowed=enabled&&card.available&&!readOnly;
     if(!fields().includes(field))field=fields()[0] || 'temperature';
     if(!allowed||oldFields!==fields().join(',')){clearTimeout(timer);drag=false;draft=null;}
     draw();
@@ -244,11 +270,12 @@ async function start(){
     for(const card of custom){try{card.hass=hass;observeRender(card);}catch(error){report(error.message);}}
     for(const state of payload.cards){for(const node of grid.querySelectorAll(`[data-entity-id="${CSS.escape(state.entity_id)}"]`)){
       node.classList.toggle('active',state.active);node.classList.toggle('unavailable',!state.available);
-      if(state.action==='climate'){
+      if(state.is_climate || state.entity_id.startsWith('climate.')){
         if(!thermostatViews.has(node))thermostatViews.set(node,mountThermostat(node,sendService,get,update));
         thermostatViews.get(node)(state,payload.states?.[state.entity_id]?.attributes,payload.available);
         continue;
       }
+      updateSensorIcon(node, state);
       const label=node.querySelector('.state-value');if(label)label.textContent=`${state.state}${state.unit?` ${state.unit}`:''}`;
       const climate = state.climate_controls;
       const current = node.querySelector('.climate-current');
@@ -293,7 +320,7 @@ async function start(){
         }
         for(const control of node.querySelectorAll('button,.tile-action,input[type=number],select')){
         const unsupported=Boolean(control.dataset.mediaAction)&&!state.media_controls.some(item=>item.action===control.dataset.mediaAction);
-        const disabled=!payload.available||!state.available||unsupported||Boolean(climateMismatch && climateForm.contains(control)) || Boolean(control.closest('[data-climate-operation]')?.hidden);control.toggleAttribute('disabled',disabled);control.classList.toggle('disabled',disabled);
+        const disabled=(state.is_climate && state.action !== 'climate')||!payload.available||!state.available||unsupported||Boolean(climateMismatch && climateForm.contains(control)) || Boolean(control.closest('[data-climate-operation]')?.hidden);control.toggleAttribute('disabled',disabled);control.classList.toggle('disabled',disabled);
       }
     }}
   };

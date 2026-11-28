@@ -1,4 +1,17 @@
 (() => {
+function updateSensorIcon(node, card) {
+  node.classList.toggle('sensor-alert', Boolean(card.sensor_alert));
+  const icon = node.querySelector('.state-icon');
+  if (!icon || !('icon_path' in card)) return;
+  if (!card.icon_path) { if (icon.textContent !== card.icon || icon.firstElementChild) icon.textContent = card.icon; return; }
+  if (icon.querySelector('path')?.getAttribute('d') === card.icon_path) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [key, value] of Object.entries({viewBox:'0 0 24 24',width:'24',height:'24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round'})) svg.setAttribute(key,value);
+  const path = document.createElementNS(ns, 'path'); path.setAttribute('d', card.icon_path);
+  svg.append(path); icon.replaceChildren(svg);
+}
+
   const grid = document.querySelector("[data-state-url]");
   if (!grid) return;
 
@@ -21,6 +34,7 @@
         if (element.dataset?.thermostatEnhanced === "true") continue;
         element.classList.toggle("active", card.active);
         element.classList.toggle("unavailable", !card.available);
+        updateSensorIcon(element, card);
         const state = element.querySelector(".state-value");
         if (state) state.textContent = `${card.state}${card.unit ? ` ${card.unit}` : ""}`;
         const climate = card.climate_controls;
@@ -67,7 +81,7 @@
         for (const control of element.querySelectorAll("button, .tile-action, input[type='number'], select")) {
           const unsupported = Boolean(control.dataset.mediaAction) &&
             !card.media_controls.some(item => item.action === control.dataset.mediaAction);
-          const disabled = !payload.available || !card.available || unsupported || Boolean(climateMismatch && climateForm.contains(control)) || Boolean(control.closest('[data-climate-operation]')?.hidden);
+          const disabled = (card.is_climate && card.action !== 'climate') || !payload.available || !card.available || unsupported || Boolean(climateMismatch && climateForm.contains(control)) || Boolean(control.closest('[data-climate-operation]')?.hidden);
           control.toggleAttribute("disabled", disabled);
           control.classList.toggle("disabled", disabled);
         }

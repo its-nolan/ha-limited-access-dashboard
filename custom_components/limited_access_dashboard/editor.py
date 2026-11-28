@@ -163,7 +163,7 @@ async def websocket_editor(hass, connection, msg):
 
 class EditorStaticView(ManagedView):
     def __init__(self, manager):
-        super().__init__(manager, f"{URL_ROOT}/editor-assets/{{filename}}", "editor_assets")
+        super().__init__(manager, f"{manager.url_root}/editor-assets/{{filename}}", "editor_assets")
 
     async def get(self, request, filename):
         if filename not in {"editor-panel.js", "designer.js", "cards.js"}:
@@ -180,7 +180,7 @@ class EditorStaticView(ManagedView):
 
 class DesignView(ManagedView):
     def __init__(self, manager):
-        super().__init__(manager, f"{URL_ROOT}/{{slug}}/api/design", "design")
+        super().__init__(manager, f"{manager.url_root}/{{slug}}/api/design", "design")
 
     async def get(self, request, slug):
         runtime = self.runtime(slug)
@@ -268,7 +268,7 @@ async def call_restricted_service(runtime, domain, service, data):
         raise ValueError("Entity is unavailable")
     clean = {"entity_id": entity}
     if domain == "climate":
-        if card.action != "climate":
+        if not runtime.settings.allow_climate_control or card.action != "climate":
             raise ValueError("Thermostat is not approved for control")
         clean = climate_action_data(
             state, service, {key: value for key, value in data.items() if key != "entity_id"}
@@ -299,7 +299,7 @@ async def call_restricted_service(runtime, domain, service, data):
 
 class CardServiceView(ManagedView):
     def __init__(self, manager):
-        super().__init__(manager, f"{URL_ROOT}/{{slug}}/api/card-service", "card_service")
+        super().__init__(manager, f"{manager.url_root}/{{slug}}/api/card-service", "card_service")
 
     async def post(self, request, slug):
         runtime = self.runtime(slug)
@@ -350,11 +350,14 @@ class CardServiceView(ManagedView):
         return web.json_response({"success": True})
 
 
+def register_editor_views(hass, manager):
+    for view in (EditorStaticView(manager), DesignView(manager), CardServiceView(manager)):
+        hass.http.register_view(view)
+
+
 def register_editor(hass, manager):
     websocket_api.async_register_command(hass, websocket_editor)
     websocket_api.async_register_command(hass, websocket_audit)
-    for view in (EditorStaticView(manager), DesignView(manager), CardServiceView(manager)):
-        hass.http.register_view(view)
     frontend.async_register_built_in_panel(
         hass,
         "custom",

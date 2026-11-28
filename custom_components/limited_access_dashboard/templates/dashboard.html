@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block scripts %}<script type="module" src="/limited-access-dashboard/editor-assets/cards.js"></script>{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_root }}/editor-assets/cards.js"></script>{% endblock %}
 {% block content %}
   <header class="ha-header">
     <div>
@@ -29,14 +29,15 @@
 
   <section class="lovelace-grid" aria-label="Available controls" data-state-url="{{ base_path }}/api/state" data-base-path="{{ base_path }}">
     {% for card in cards %}
-      <article class="ha-card{% if card.action in ['media', 'climate'] %} media-card{% endif %}{% if card.active %} active{% endif %}{% if not card.available %} unavailable{% endif %}" data-entity-id="{{ card.entity_id }}">
+      <article class="ha-card{% if card.action in ['media', 'climate'] %} media-card{% endif %}{% if card.active %} active{% endif %}{% if not card.available %} unavailable{% endif %}{% if card.sensor_alert %} sensor-alert{% endif %}" data-entity-id="{{ card.entity_id }}">
         <div class="card-copy">
-          <span class="state-icon" aria-hidden="true">{{ card.icon }}</span>
+          <span class="state-icon" aria-hidden="true">{% if card.icon_path %}<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ card.icon_path }}"></path></svg>{% else %}{{ card.icon }}{% endif %}</span>
           <div class="card-text">
             <h2>{{ card.name }}</h2>
             <p class="state-value">{{ card.state }}{% if card.unit %} {{ card.unit }}{% endif %}</p>
-            {% if card.action == 'climate' %}
+            {% if card.is_climate %}
               <p class="card-note climate-current">Current: {% if card.current_temperature is not none %}{{ card.current_temperature }} {{ card.temperature_unit }}{% else %}Unavailable{% endif %}</p>
+              {% if not card.action %}<p class="card-note">Read only</p>{% endif %}
               <p class="card-note climate-target">{% if card.climate_controls %}Target: {{ card.climate_controls['values'].values() | join(' / ') }} {{ card.temperature_unit }}{% endif %}</p>
             {% endif %}
             {% if card.card_type == 'sprinkler' %}<p class="card-note">Runs for {{ duration_minutes }} minutes</p>{% endif %}
