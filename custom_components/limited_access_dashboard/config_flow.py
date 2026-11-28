@@ -16,6 +16,10 @@ from homeassistant.util import dt as dt_util
 from .config import (
     CONF_URL_PREFIX,
     CONF_ALLOW_CLIMATE_CONTROL,
+    CONF_HEADER_TEXT,
+    CONF_FOOTER_TEXT,
+    DEFAULT_HEADER_TEXT,
+    DEFAULT_FOOTER_TEXT,
     URL_ROOT,
     DAYS,
     DEFAULT_DURATION_MINUTES,
@@ -73,12 +77,17 @@ def _dashboard_schema(current: dict[str, Any]) -> vol.Schema:
         {
             _suggested(CONF_TITLE, current, "Limited Access Dashboard"): selector.TextSelector(),
             vol.Required(
-                CONF_URL_PREFIX,
-    CONF_ALLOW_CLIMATE_CONTROL, default=current.get(CONF_URL_PREFIX, URL_ROOT.lstrip("/"))
+                CONF_URL_PREFIX, default=current.get(CONF_URL_PREFIX, URL_ROOT.lstrip("/"))
             ): selector.TextSelector(),
             _suggested(CONF_SLUG, current, "guest"): selector.TextSelector(
                 selector.TextSelectorConfig(autocomplete="off")
             ),
+            vol.Required(
+                CONF_HEADER_TEXT, default=current.get(CONF_HEADER_TEXT, DEFAULT_HEADER_TEXT)
+            ): selector.TextSelector(),
+            vol.Required(
+                CONF_FOOTER_TEXT, default=current.get(CONF_FOOTER_TEXT, DEFAULT_FOOTER_TEXT)
+            ): selector.TextSelector(),
             vol.Required(
                 CONF_ALLOW_CLIMATE_CONTROL, default=current.get(CONF_ALLOW_CLIMATE_CONTROL, False)
             ): selector.BooleanSelector(),

@@ -10,12 +10,16 @@
           "slug": "Web address name",
           "allow_guest_customization": "Allow guests to customize appearance",
           "url_prefix": "URL prefix",
-          "allow_climate_control": "Allow guests to control thermostats"
+          "allow_climate_control": "Allow guests to control thermostats",
+          "header_text": "Header text",
+          "footer_text": "Footer text"
         },
         "data_description": {
           "slug": "Use a short name such as landscaper, child, or rental-guest.",
           "url_prefix": "First part of the dashboard address. Use one segment such as unit or guests. Default: limited-access-dashboard.",
-          "allow_climate_control": "Off: approved thermostats are read-only. On: guests can adjust temperature, HVAC mode, power and fan mode on approved thermostats."
+          "allow_climate_control": "Off: approved thermostats are read-only. On: guests can adjust temperature, HVAC mode, power and fan mode on approved thermostats.",
+          "header_text": "Text shown above the dashboard name on the login screen and guest dashboard.",
+          "footer_text": "Text shown at the bottom of the login screen and guest dashboard. Plain text only."
         }
       },
       "account": {
@@ -117,11 +121,15 @@
           "slug": "Web address name",
           "allow_guest_customization": "Allow guests to customize appearance",
           "url_prefix": "URL prefix",
-          "allow_climate_control": "Allow guests to control thermostats"
+          "allow_climate_control": "Allow guests to control thermostats",
+          "header_text": "Header text",
+          "footer_text": "Footer text"
         },
         "data_description": {
           "url_prefix": "First part of the dashboard address. Use one segment such as unit or guests. Default: limited-access-dashboard.",
-          "allow_climate_control": "Off: approved thermostats are read-only. On: guests can adjust temperature, HVAC mode, power and fan mode on approved thermostats."
+          "allow_climate_control": "Off: approved thermostats are read-only. On: guests can adjust temperature, HVAC mode, power and fan mode on approved thermostats.",
+          "header_text": "Text shown above the dashboard name on the login screen and guest dashboard.",
+          "footer_text": "Text shown at the bottom of the login screen and guest dashboard. Plain text only."
         }
       },
       "account": {

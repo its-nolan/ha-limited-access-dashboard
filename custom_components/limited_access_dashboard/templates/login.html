@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
   <section class="panel login-panel">
-    <p class="eyebrow">Restricted access</p>
+    {% if header_text %}<p class="eyebrow">{{ header_text }}</p>{% endif %}
     <h1>{{ title }}</h1>
     <p class="lede">Use the temporary credentials provided by the homeowner.</p>
     {% if error %}
@@ -13,5 +13,6 @@
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
       <button type="submit" class="primary">Sign in</button>
     </form>
+    {% if footer_text %}<p class="footnote">{{ footer_text }}</p>{% endif %}
   </section>
 {% endblock %}

@@ -11,6 +11,10 @@ DOMAIN = "limited_access_dashboard"
 URL_ROOT = "/limited-access-dashboard"
 CONF_URL_PREFIX = "url_prefix"
 CONF_ALLOW_CLIMATE_CONTROL = "allow_climate_control"
+CONF_HEADER_TEXT = "header_text"
+CONF_FOOTER_TEXT = "footer_text"
+DEFAULT_HEADER_TEXT = "Limited access"
+DEFAULT_FOOTER_TEXT = "This dashboard is read-only except for the controls approved by the homeowner."
 # Protect HA's own API, login, static assets and built-in panels.
 RESERVED_PREFIXES = frozenset({
     "api", "auth", "local", "static", "frontend", "frontend_latest", "frontend_es5",
@@ -178,6 +182,8 @@ class Settings:
     initial_design: dict[str, Any] | None = None
     url_prefix: str = URL_ROOT.lstrip("/")
     allow_climate_control: bool = False
+    header_text: str = DEFAULT_HEADER_TEXT
+    footer_text: str = DEFAULT_FOOTER_TEXT
 
     @property
     def url_root(self) -> str:
@@ -315,6 +321,8 @@ def load_settings(raw: dict[str, Any], *, default_timezone: str = "UTC") -> Sett
         allow_guest_customization=bool(raw.get("allow_guest_customization", False)),
         initial_design=raw.get("initial_design"),
         allow_climate_control=allow_climate_control,
+        header_text=str(raw.get(CONF_HEADER_TEXT, DEFAULT_HEADER_TEXT)),
+        footer_text=str(raw.get(CONF_FOOTER_TEXT, DEFAULT_FOOTER_TEXT)),
     )
 
 
@@ -326,6 +334,8 @@ def legacy_to_entry(raw: dict[str, Any], *, default_timezone: str) -> dict[str, 
         "slug": settings.slug,
         CONF_URL_PREFIX: settings.url_prefix,
         CONF_ALLOW_CLIMATE_CONTROL: settings.allow_climate_control,
+        CONF_HEADER_TEXT: settings.header_text,
+        CONF_FOOTER_TEXT: settings.footer_text,
         "timezone": str(settings.timezone),
         "username": settings.account.username,
         "display_name": settings.account.display_name,

@@ -3,7 +3,7 @@
 {% block content %}
   <header class="ha-header">
     <div>
-      <p class="eyebrow">Limited access</p>
+      {% if header_text %}<p class="eyebrow">{{ header_text }}</p>{% endif %}
       <h1>{{ title }}</h1>
       <p class="lede">Welcome, {{ account.display_name }}</p>
     </div>
@@ -114,5 +114,5 @@
     </form>
   {% endif %}
 
-  <p class="footnote">This dashboard is read-only except for the controls approved by the homeowner.</p>
+  {% if footer_text %}<p class="footnote">{{ footer_text }}</p>{% endif %}
 {% endblock %}

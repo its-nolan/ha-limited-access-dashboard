@@ -93,6 +93,8 @@ class DashboardRuntime:
         images = "'self' data:" if template_name == "dashboard.html" else "'self'"
         body = self.templates[template_name].render(
             title=self.settings.title,
+            header_text=self.settings.header_text,
+            footer_text=self.settings.footer_text,
             base_path=self.settings.base_path,
             url_root=self.settings.url_root,
             duration_minutes=self.settings.duration_minutes,
